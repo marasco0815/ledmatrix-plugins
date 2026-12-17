@@ -66,6 +66,14 @@
       "description": "Redirect URI registered in your Spotify app; the two must match exactly. Blank uses http://127.0.0.1:8888/callback. Read from config_secrets.json.",
       "x-secret": true
     },
+    "spotify_allowed_devices": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Only show Spotify when it is playing on one of these devices, named exactly as Spotify's device list shows them (case does not matter), e.g. \"Denon AVR-X6500H\". Playback anywhere else, such as a phone or a car, is treated as nothing playing, so it neither shows nor takes over the display. Empty shows playback on any device."
+    },
     "live_priority": {
       "type": "boolean",
       "description": "Enable live priority - music will interrupt normal display rotation when actively playing",

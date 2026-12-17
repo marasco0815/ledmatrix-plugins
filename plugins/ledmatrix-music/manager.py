@@ -86,6 +86,7 @@ class MusicPlugin(BasePlugin):
         self.current_source = MusicSource.NONE
         self.polling_interval = 2  # Default
         self.preferred_source = "spotify"  # Default
+        self.spotify_allowed_devices = frozenset()  # Empty: any device
         self.stop_event = threading.Event()
         self.track_info_lock = threading.Lock()
         
@@ -218,6 +219,8 @@ class MusicPlugin(BasePlugin):
                 return
 
             self.polling_interval = self.config.get("polling_interval_seconds", default_interval)
+            self.spotify_allowed_devices = self._normalise_device_names(
+                self.config.get("spotify_allowed_devices", []))
             configured_source = self.config.get("preferred_source", "spotify").lower()
 
             if configured_source in ["spotify", "ytm"]:
@@ -814,7 +817,8 @@ class MusicPlugin(BasePlugin):
             if self.preferred_source == "spotify" and self.spotify and self.spotify.is_authenticated():
                 try:
                     spotify_track = self.spotify.get_current_track()
-                    if spotify_track and spotify_track.get('is_playing'):
+                    if (spotify_track and spotify_track.get('is_playing')
+                            and self._spotify_device_allowed(spotify_track)):
                         simplified_info_poll = self.get_simplified_track_info(spotify_track, MusicSource.SPOTIFY)
                         
                         with self.track_info_lock:
@@ -1707,6 +1711,39 @@ class MusicPlugin(BasePlugin):
         if not self.enabled:
             return False
         return self.config.get("live_priority", False)
+
+    @staticmethod
+    def _normalise_device_names(names) -> frozenset:
+        """spotify_allowed_devices as a case-insensitive set; a lone string counts as one name."""
+        if isinstance(names, str):
+            names = [names]
+        if not isinstance(names, (list, tuple, set, frozenset)):
+            return frozenset()
+        return frozenset(str(n).strip().casefold() for n in names
+                         if n is not None and str(n).strip())
+
+    def _spotify_device_allowed(self, playback) -> bool:
+        """Whether Spotify's playback is on a device the display should show.
+
+        current_playback() names the device playing. With
+        spotify_allowed_devices empty every device counts, as before. Otherwise
+        playback elsewhere (a phone, a car that keeps reporting "playing" after
+        it shuts off) is treated like a pause, so it neither shows nor holds
+        the panel through live priority.
+        """
+        allowed = getattr(self, "spotify_allowed_devices", frozenset())
+        if not allowed:
+            return True
+        device = (playback or {}).get("device") or {}
+        name = str(device.get("name") or "").strip()
+        if name.casefold() in allowed:
+            self._last_ignored_device = None
+            return True
+        if name != getattr(self, "_last_ignored_device", None):
+            self._last_ignored_device = name
+            self.logger.info("Spotify is playing on %r, not in spotify_allowed_devices; "
+                             "not showing it", name or "an unnamed device")
+        return False
 
     def has_live_content(self) -> bool:
         """

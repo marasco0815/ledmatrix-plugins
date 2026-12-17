@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.6.0] - 2026-12-17
+
+### Added
+- `spotify_allowed_devices`: list the Spotify devices the display should show,
+  named as Spotify's device list shows them (case-insensitive), e.g.
+  `["Denon AVR-X6500H"]`. Playback on any other device is treated as a pause,
+  so a phone or a car no longer shows on the panel or holds it through live
+  priority. Some cars keep reporting "playing" after they shut off, which kept
+  a paused song on screen. Empty (the default) shows every device, as before.
+
 ## [1.5.7] - 2026-12-04
 
 ### Changed
